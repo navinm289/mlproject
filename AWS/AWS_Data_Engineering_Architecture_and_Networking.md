@@ -747,3 +747,44 @@ An **initial benchmark configuration, not a production recommendation**, is a Sp
 **Design warning:** a label such as “AES 2048 strength” conflates algorithm and key sizes. AES-256 uses a 256-bit symmetric key; RSA-2048 is an asymmetric key size. Confirm the actual key format, allowed RSA padding/hash, and ciphertext contract before coding.
 
 References: [AWS KMS asymmetric encryption](https://docs.aws.amazon.com/kms/latest/developerguide/symmetric-asymmetric.html), [AWS KMS Decrypt API](https://docs.aws.amazon.com/kms/latest/APIReference/API_Decrypt.html), [EKS Pod Identity](https://docs.aws.amazon.com/eks/latest/userguide/pod-identities.html), [VPC interface endpoints for KMS](https://docs.aws.amazon.com/kms/latest/developerguide/kms-vpc-endpoint.html).
+
+## AWS CLI through a corporate forward proxy on Windows (2026-11-24)
+
+This extends sections 7 and 15 with a Windows PowerShell example for an AWS CLI login timeout. Use a generic proxy hostname in shared documentation; obtain the real hostname and port from your network team.
+
+```mermaid
+flowchart LR
+    A["Windows PowerShell / AWS CLI"] -->|"TCP 8888 (example)"| B["Corporate forward proxy"]
+    B -->|"HTTPS CONNECT / TCP 443"| C["AWS authentication and API endpoints"]
+    A -->|"Browser-based sign-in if required"| D["Browser / identity provider"]
+```
+
+Set process-scoped environment variables in the same PowerShell session that launches the CLI. The proxy URL can use HTTP even for HTTPS destinations because the proxy can tunnel TLS using CONNECT.
+
+```powershell
+$env:HTTP_PROXY = "http://proxy.example.com:8888"
+$env:HTTPS_PROXY = "http://proxy.example.com:8888"
+$env:NO_PROXY = "localhost,127.0.0.1"
+
+Get-ChildItem Env:*PROXY*
+Test-NetConnection -ComputerName proxy.example.com -Port 8888
+curl.exe -v --connect-timeout 10 --proxy $env:HTTPS_PROXY https://sts.us-east-2.amazonaws.com/
+aws --version
+aws login --region us-east-2
+```
+
+Preserve any organization-required NO_PROXY entries rather than blindly replacing them. The example is for a workstation, not an EC2 instance or EKS pod. On EC2, proxy exclusions may also be required for the instance metadata service. Do not include proxy credentials in shared logs. Use an approved corporate CA bundle if TLS inspection requires one; do not disable certificate verification.
+
+The STS request is an unsigned connectivity probe, not an authentication test. An HTTP response from AWS can demonstrate reachability even if the request is rejected. It does not prove that every endpoint required by the login flow is reachable. Browser proxy settings may differ from the CLI's environment. The login command requires a CLI version supporting it; IAM Identity Center profiles may instead use `aws sso login --profile <profile>` as appropriate.
+
+| Observation | Next diagnostic step |
+|---|---|
+| TCP test fails | Check DNS, VPN, route, source firewall and proxy listener/ACL. |
+| Proxy returns 407 or rejects CONNECT | Check approved proxy authentication and destination allowlist. |
+| TLS certificate verification fails | Check the approved corporate CA chain and CLI CA bundle configuration. |
+| STS responds but login times out | Identify the actual failing authentication endpoint and check browser and CLI proxy paths separately. |
+| Login succeeds but an AWS API returns AccessDenied | Inspect the active identity and applicable IAM/resource policies; do not assume a firewall failure. |
+
+After login, run `aws sts get-caller-identity --region us-east-2` (with the appropriate profile if applicable) to verify the active identity. A successful identity check does not establish S3 or KMS permissions. A login timeout alone is not proof of an IAM denial or a missing firewall rule. Keep public proxy egress distinct from the private S3 endpoint path used by workloads.
+
+Reference: [AWS CLI proxy configuration](https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-proxy.html).
