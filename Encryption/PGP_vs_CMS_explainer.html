@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PGP vs CMS encryption</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500&display=swap">
+<style>
+/* VOICE: calm engineering brief for a manager, conclusion first
+   IDEA: a sealed envelope opened up, layer by layer
+   PICTURE: one shared envelope mechanism, then the two envelopes cut open side by side
+   COLOUR and TYPE: ice ground, ink, hot pink only for the key; Space Grotesk 500 + Inter
+   LAYOUT: finding title, mechanism diagram, twin cut-aways, table, recommendation */
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--ink:light-dark(#06222e,#dff1f7);--card:light-dark(#ffffff,#0c3443);--soft:light-dark(#4a6470,#9fc3cf);--line:light-dark(#b9d6e0,#1d4d5e);--acc:#ff2e7e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;line-height:1.05;text-wrap:balance;margin:0 0 14px}
+h1{font-size:clamp(32px,5vw,50px);max-width:20ch}
+h2{font-size:clamp(24px,3vw,32px)}
+h3{font-size:21px}
+p{max-width:68ch;margin:0 0 12px}
+.lede{font-size:17px;color:var(--soft)}
+figure{margin:24px 0 0}
+svg{width:100%;height:auto;display:block;color:var(--ink)}
+svg text{fill:currentColor;font:13px Inter,system-ui,sans-serif}
+svg .t{font:500 15px "Space Grotesk",Inter,sans-serif}
+svg .s{fill:var(--soft);font-size:12px}
+svg .b{fill:var(--card);stroke:currentColor;stroke-width:1.4}
+svg .o{fill:none;stroke:currentColor;stroke-width:1.4}
+svg .k{stroke:var(--acc);stroke-width:2.4}
+svg .d{stroke-dasharray:6 5}
+svg .ln{stroke:currentColor;stroke-width:1.6;fill:none}
+svg .kl{stroke:var(--acc);stroke-width:2;fill:none}
+figcaption{font-size:14px;color:var(--soft);margin-top:10px;max-width:70ch}
+.main{background:var(--card);border-radius:14px;padding:clamp(14px,2.5vw,28px)}
+.twin{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:8px}
+.twin>div{background:var(--card);border-radius:14px;padding:clamp(14px,2vw,24px)}
+.twin p{font-size:15px;color:var(--soft)}
+.key{display:inline-block;width:12px;height:12px;border:2.4px solid var(--acc);border-radius:3px;vertical-align:-1px;margin-right:6px}
+.alt{background:var(--ink);color:var(--bg)}
+.alt .lede,.alt td,.alt th{color:inherit}
+table{width:100%;border-collapse:collapse;font-size:15px;margin-top:18px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-family:"Space Grotesk",Inter,sans-serif;font-weight:500;font-size:17px;border-bottom:2px solid var(--ink)}
+tbody th{font-weight:600;width:22%}
+.rec{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:20px}
+.rec div{border-top:3px solid var(--bg);padding-top:12px}
+.rec div.hi{border-color:var(--acc)}
+.rec h3{margin-bottom:8px}
+.rec p{font-size:15px;opacity:.88}
+.big{font:500 clamp(30px,4vw,44px)/1 "Space Grotesk",Inter,sans-serif;white-space:nowrap}
+.note{font-size:13px;color:var(--soft)}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}
+@media(max-width:760px){.twin,.rec{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td,.stack th{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;width:auto}.stack tbody th{padding-inline-start:0;font-size:15px}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<section class="band"><div class="wrap">
+  <h1>PGP and CMS seal data the same way. They differ in packaging and trust.</h1>
+  <p class="lede">Both formats in Bouncy Castle use envelope (hybrid) encryption. AES encrypts the data with a random key, and the recipient's RSA public key encrypts that small key. The differences are in how the recipient is identified, how keys are trusted, and what the envelope carries.</p>
+
+  <figure class="main">
+    <svg viewBox="0 0 760 300" role="img" aria-label="Envelope encryption: the data is encrypted with a random AES key, the key is encrypted with the recipient's RSA public key, and both go into one envelope.">
+      <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <rect class="b" x="20" y="50" width="170" height="56" rx="8"/>
+      <text class="t" x="105" y="74" text-anchor="middle">Plaintext</text>
+      <text class="s" x="105" y="94" text-anchor="middle">payroll.csv</text>
+
+      <rect class="b k" x="20" y="200" width="170" height="56" rx="8"/>
+      <text class="t" x="105" y="224" text-anchor="middle">Session key</text>
+      <text class="s" x="105" y="244" text-anchor="middle">random AES-256, new each time</text>
+
+      <rect class="b" x="270" y="50" width="180" height="56" rx="8"/>
+      <text class="t" x="360" y="74" text-anchor="middle">AES encrypt</text>
+      <text class="s" x="360" y="94" text-anchor="middle">fast, any size</text>
+
+      <rect class="b" x="270" y="200" width="180" height="56" rx="8"/>
+      <text class="t" x="360" y="224" text-anchor="middle">RSA encrypt</text>
+      <text class="s" x="360" y="244" text-anchor="middle">with Bob's public key</text>
+
+      <line class="ln" x1="190" y1="78" x2="266" y2="78" marker-end="url(#a1)"/>
+      <path class="kl" d="M190 214 H230 V96 H266" marker-end="url(#a1)"/>
+      <text class="s" x="238" y="160">key</text>
+      <line class="ln" x1="190" y1="236" x2="266" y2="236" marker-end="url(#a1)"/>
+
+      <rect class="o" x="530" y="20" width="214" height="262" rx="12"/>
+      <text class="t" x="637" y="46" text-anchor="middle">Envelope (sent to Bob)</text>
+      <rect class="b" x="552" y="62" width="170" height="56" rx="8"/>
+      <text class="t" x="637" y="86" text-anchor="middle">Encrypted data</text>
+      <text class="s" x="637" y="106" text-anchor="middle">same size as plaintext</text>
+      <rect class="b k" x="552" y="200" width="170" height="56" rx="8"/>
+      <text class="t" x="637" y="224" text-anchor="middle">Wrapped key</text>
+      <text class="s" x="637" y="244" text-anchor="middle">≈256 bytes (RSA-2048)</text>
+
+      <line class="ln" x1="450" y1="88" x2="548" y2="88" marker-end="url(#a1)"/>
+      <line class="ln" x1="450" y1="228" x2="548" y2="228" marker-end="url(#a1)"/>
+      <text class="s" x="637" y="168" text-anchor="middle">Bob unwraps the key with</text>
+      <text class="s" x="637" y="184" text-anchor="middle">his private key, then decrypts</text>
+    </svg>
+    <figcaption><span class="key"></span>Pink marks the session key. The large data is encrypted once with fast AES. Only the small key goes through slow RSA, once per recipient.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Same mechanism, two different envelopes</h2>
+  <div class="twin">
+    <div>
+      <h3>PGP <span class="note">· bcpg · OpenPGP RFC 4880/9580</span></h3>
+      <svg viewBox="0 0 360 440" role="img" aria-label="PGP message: a key packet naming Bob's key ID, then an encrypted packet holding compressed literal data and an integrity hash.">
+        <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect class="b" x="20" y="10" width="320" height="56" rx="8"/>
+        <text class="t" x="180" y="34" text-anchor="middle">Bob's PGP public key (.asc)</text>
+        <text class="s" x="180" y="54" text-anchor="middle">key ID 0x1234ABCD</text>
+        <line class="ln" x1="180" y1="66" x2="180" y2="102" marker-end="url(#a2)"/>
+        <text class="s" x="190" y="90">imported &amp; trusted</text>
+
+        <rect class="o" x="20" y="108" width="320" height="316" rx="12"/>
+        <text class="t" x="36" y="132">payroll.csv.gpg</text>
+        <rect class="b k" x="36" y="144" width="288" height="56" rx="8"/>
+        <text class="t" x="180" y="166" text-anchor="middle">PKESK packet</text>
+        <text class="s" x="180" y="186" text-anchor="middle">key ID → RSA(session key)</text>
+
+        <rect class="b" x="36" y="212" width="288" height="196" rx="8"/>
+        <text class="t" x="52" y="234">SEIPD packet · AES-256</text>
+        <rect class="o d" x="52" y="246" width="256" height="96" rx="6"/>
+        <text x="68" y="266">Compressed (ZIP / ZLIB)</text>
+        <rect class="b" x="68" y="278" width="224" height="50" rx="6"/>
+        <text x="180" y="298" text-anchor="middle">Literal data</text>
+        <text class="s" x="180" y="316" text-anchor="middle">file name, date, bytes</text>
+        <rect class="b" x="52" y="354" width="256" height="40" rx="6"/>
+        <text x="180" y="379" text-anchor="middle">MDC integrity hash ✓</text>
+      </svg>
+      <p>Identified by key ID. Keys are trusted because you exchanged them directly. Compression, file metadata and tamper detection are built in.</p>
+    </div>
+    <div>
+      <h3>CMS EnvelopedData <span class="note">· bcpkix · RFC 5652</span></h3>
+      <svg viewBox="0 0 360 440" role="img" aria-label="CMS message: a recipient info naming Bob's certificate by issuer and serial, then encrypted content with no integrity check by default.">
+        <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+        <rect class="b" x="20" y="10" width="120" height="56" rx="8"/>
+        <text class="t" x="80" y="43" text-anchor="middle">Corp CA</text>
+        <line class="ln" x1="140" y1="38" x2="196" y2="38" marker-end="url(#a3)"/>
+        <text class="s" x="168" y="30" text-anchor="middle">issues</text>
+        <rect class="b" x="200" y="10" width="140" height="56" rx="8"/>
+        <text class="t" x="270" y="34" text-anchor="middle">Bob's X.509 cert</text>
+        <text class="s" x="270" y="54" text-anchor="middle">issuer + serial</text>
+        <line class="ln" x1="270" y1="66" x2="270" y2="102" marker-end="url(#a3)"/>
+        <text class="s" x="260" y="90" text-anchor="end">checked via CA chain, CRL/OCSP</text>
+
+        <rect class="o" x="20" y="108" width="320" height="316" rx="12"/>
+        <text class="t" x="36" y="132">payroll.p7m · ContentInfo</text>
+        <rect class="b k" x="36" y="144" width="288" height="56" rx="8"/>
+        <text class="t" x="180" y="166" text-anchor="middle">RecipientInfo (KeyTrans)</text>
+        <text class="s" x="180" y="186" text-anchor="middle">issuer + serial → RSA-OAEP(content key)</text>
+
+        <rect class="b" x="36" y="212" width="288" height="114" rx="8"/>
+        <text class="t" x="52" y="234">EncryptedContentInfo</text>
+        <text x="180" y="266" text-anchor="middle">AES-256-CBC</text>
+        <text x="180" y="288" text-anchor="middle">IV + ciphertext</text>
+        <text class="s" x="180" y="312" text-anchor="middle">no compression, no file name</text>
+
+        <rect class="o d" x="36" y="340" width="288" height="68" rx="8"/>
+        <text x="180" y="366" text-anchor="middle">No integrity check by default</text>
+        <text class="s" x="180" y="388" text-anchor="middle">use AuthEnvelopedData (AES-GCM)</text>
+      </svg>
+      <p>Identified by certificate. Trust comes from the company CA. It's a leaner envelope: add GCM or a signature if you need tamper detection.</p>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Side by side</h2>
+  <table class="stack">
+    <thead><tr><th></th><th>PGP</th><th>CMS EnvelopedData</th></tr></thead>
+    <tbody>
+      <tr><th>Recipient identified by</th><td>Key ID / fingerprint</td><td>Certificate issuer + serial</td></tr>
+      <tr><th>Key files</th><td>.asc / .gpg keyrings</td><td>.crt certs, .p12 / JKS keystores</td></tr>
+      <tr><th>Trust model</th><td>Keys exchanged directly (web of trust)</td><td>Company CA chain</td></tr>
+      <tr><th>Revocation</th><td>Key expiry, revocation certificate</td><td>Cert validity dates, CRL / OCSP</td></tr>
+      <tr><th>Tamper detection</th><td>Built in (MDC)</td><td>Only with AES-GCM or a signature</td></tr>
+      <tr><th>Compression</th><td>Built in</td><td>Separate wrapper</td></tr>
+      <tr><th>Bouncy Castle class</th><td><code>PGPEncryptedDataGenerator</code></td><td><code>CMSEnvelopedDataGenerator</code></td></tr>
+      <tr><th>Command line</th><td><code>gpg --encrypt</code></td><td><code>openssl cms -encrypt</code></td></tr>
+      <tr><th>Typical use</th><td>Files to banks and vendors</td><td>S/MIME email, internal PKI</td></tr>
+    </tbody>
+  </table>
+</div></section>
+
+<section class="band alt"><div class="wrap">
+  <h2>What this means for encrypting table columns</h2>
+  <p class="lede">Either format puts a full envelope around every single value: a new session key, an RSA operation and a few hundred bytes of headers per cell.</p>
+  <div class="rec">
+    <div><p class="big">≈4.9 billion</p><p>envelopes for 700M rows × 7 columns. Each one needs an RSA private-key operation to decrypt.</p></div>
+    <div><p class="big">+300 bytes</p><p>or more added to every value, even a 10-byte field.</p></div>
+    <div class="hi"><h3>Lighter option</h3><p>AES-GCM per value with one data key, and only that key wrapped by PGP or a KMS. It's the same envelope idea, applied once per table instead of once per cell.</p></div>
+  </div>
+  <p class="note" style="color:inherit;opacity:.75;margin-top:18px">Use PGP when files leave the company for partners who expect .gpg. Use CMS where X.509 certificates are already standard. Use column-level AES-GCM for data that stays on the platform.</p>
+</div></section>
+
+</body>
+</html>
