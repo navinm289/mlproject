@@ -1,0 +1,22 @@
+# Trading bot config. Copy to bot.yaml and edit.
+# API keys are NOT set here: export ALPACA_API_KEY / ALPACA_SECRET_KEY (paper account).
+symbols: [SPY, QQQ]
+timeframe: 1Day            # 1Day, 1Hour, 15Min, ...
+strategy:
+  name: sma_crossover
+  params: {fast: 20, slow: 50}
+
+position_pct: 0.10         # 10% of equity per symbol while long
+max_position_pct: 0.25     # hard cap per symbol
+max_daily_loss_pct: 0.03   # halt for the day after a 3% account drop
+max_orders_per_run: 10
+
+initial_capital: 100000
+commission_bps: 0
+slippage_bps: 5
+backtest_start: "2018-01-01"
+backtest_end: null
+
+lookback_days: 200         # calendar days of history fetched for live signals
+data_feed: iex             # free feed; sip needs a paid Alpaca data plan
+log_dir: logs
