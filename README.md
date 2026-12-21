@@ -126,6 +126,24 @@ For daily bars, schedule it shortly before the close. The cron example below ass
 45 15 * * 1-5  cd /path/to/mlproject && set -a && . ./.env && set +a && python -m mlproject.tradingbot paper --config bot.yaml >> logs/cron.log 2>&1
 ```
 
+### Live analysis dashboard
+
+A read-only web app that shows each symbol's price chart with both moving averages,
+buy/sell crossover markers, volume, the current signal, and how close the averages
+are to crossing. It refreshes on its own. It never places orders.
+
+```bash
+pip install -e ".[dashboard]"
+set -a; . ./.env; set +a                       # Alpaca keys, for live data
+python -m mlproject.tradingbot dashboard --config bot.yaml   # opens http://localhost:8501
+```
+
+Change symbols, bar size (1Day down to 1Min), SMA windows, history and refresh
+rate in the sidebar. Without Alpaca keys, choose **Sample data (replay)**: it feeds
+the bundled synthetic data in one bar per refresh, so you can watch signals
+change offline. On the free IEX feed, today's bar is still forming during market
+hours, so the current signal can flip before the close.
+
 ### Adding a strategy
 
 Subclass `mlproject.tradingbot.strategy.Strategy` and implement

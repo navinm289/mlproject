@@ -78,6 +78,25 @@ def cmd_paper(args) -> int:
     return 1 if any(o.status == "error" for o in report.orders) else 0
 
 
+def cmd_dashboard(args) -> int:
+    import subprocess
+    from pathlib import Path
+
+    try:
+        import streamlit  # noqa: F401
+    except ImportError:
+        print("Install the dashboard extra: pip install -e '.[dashboard]'", file=sys.stderr)
+        return 2
+    app = Path(__file__).with_name("dashboard.py")
+    env = None
+    if args.config:
+        import os
+
+        env = {**os.environ, "TRADINGBOT_CONFIG": str(Path(args.config).resolve())}
+    cmd = [sys.executable, "-m", "streamlit", "run", str(app), "--server.port", str(args.port)]
+    return subprocess.call(cmd, env=env)
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m mlproject.tradingbot", description=DISCLAIMER)
     p.add_argument("-v", "--verbose", action="store_true")
@@ -96,6 +115,10 @@ def build_parser() -> argparse.ArgumentParser:
     pp.add_argument("--config", help="YAML/JSON config file")
     pp.add_argument("--dry-run", action="store_true", help="compute and log orders without sending them")
     pp.set_defaults(func=cmd_paper)
+    db = sub.add_parser("dashboard", help="open the live analysis web app (read-only)")
+    db.add_argument("--config", help="YAML/JSON config used for default symbols and windows")
+    db.add_argument("--port", type=int, default=8501)
+    db.set_defaults(func=cmd_dashboard)
     return p
 
 

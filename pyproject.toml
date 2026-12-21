@@ -19,6 +19,12 @@ trading = [
   "pyyaml>=6",
   "matplotlib>=3.6",
 ]
+dashboard = [
+  "alpaca-py>=0.30",
+  "pyyaml>=6",
+  "streamlit>=1.37",
+  "plotly>=5",
+]
 dev = [
   "pytest>=7",
 ]
