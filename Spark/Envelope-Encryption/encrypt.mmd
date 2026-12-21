@@ -1,0 +1,15 @@
+flowchart TD
+    P["RSA public key"] --> W["Wrap the DEK with RSA-OAEP"]
+    K["Spark task generates an AES-256 key (DEK)"] --> W
+    K --> E["Encrypt each cell with AES-256-GCM"]
+    C["Sensitive cell, fresh IV and AAD"] --> E
+    W --> B["Encode the wrapped DEK in Base64"]
+    E --> V["Encode IV, ciphertext and tag in Base64"]
+    B --> R["Write the encrypted columns and dek_wrapped to Parquet"]
+    V --> R
+    classDef rsa fill:#e3efff,stroke:#235ba2,color:#133867,stroke-width:2px
+    classDef aes fill:#def7ef,stroke:#097862,color:#075244,stroke-width:2px
+    classDef file fill:#193650,stroke:#193650,color:#ffffff,stroke-width:2px
+    class P,W,B rsa
+    class K,E,C,V aes
+    class R file

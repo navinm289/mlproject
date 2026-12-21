@@ -1,0 +1,20 @@
+flowchart TD
+    R["Read an encrypted Parquet row"] --> Q{"Cached DEK?"}
+    Q -->|Miss| U["Unwrap with the RSA private key"]
+    U --> K["Cache the DEK for this task"]
+    Q -->|Hit| D["Decrypt with AES-256-GCM"]
+    K --> D
+    R --> V["Extract IV, ciphertext and tag"]
+    V --> A["Rebuild AAD for this cell"]
+    A --> D
+    D --> T{"Valid tag?"}
+    T -->|Yes| P["Return plaintext"]
+    T -->|No| F["Reject the cell"]
+    classDef rsa fill:#e3efff,stroke:#235ba2,color:#133867,stroke-width:2px
+    classDef aes fill:#def7ef,stroke:#097862,color:#075244,stroke-width:2px
+    classDef file fill:#193650,stroke:#193650,color:#ffffff,stroke-width:2px
+    classDef fail fill:#ffebeb,stroke:#aa3636,color:#8a2424,stroke-width:2px
+    class Q,U,K rsa
+    class D,V,A,T,P aes
+    class R file
+    class F fail
